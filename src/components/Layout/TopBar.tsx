@@ -358,7 +358,7 @@ const TopBar: React.FC<{ onStartTour?: () => void }> = ({ onStartTour }) => {
       {showTimeline && <TimelineModal onClose={() => setShowTimeline(false)} returnFocus={focusMenuTrigger} />}
       {showPoster && isAdmin && (
         <Suspense fallback={null}>
-          <PosterModal onClose={() => setShowPoster(false)} returnFocus={focusMenuTrigger} />
+          <PosterModal onClose={() => setShowPoster(false)} returnFocus={focusMenuTrigger} initialStep="configure" />
         </Suspense>
       )}
     </header>

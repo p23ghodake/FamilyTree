@@ -73,6 +73,18 @@ afterEach(() => {
 });
 
 describe('poster UX', () => {
+it('requires configuration before creating the poster and includes a language option', () => {
+  render(<PosterModal onClose={jest.fn()} initialStep="configure" />);
+  expect(screen.getByRole('heading', { name: t.posterConfigure })).toBeTruthy();
+  expect(screen.queryByRole('img', { name: t.posterFamilyName('Family') })).toBeNull();
+  const language = screen.getByRole('combobox', { name: t.posterLanguage }) as HTMLSelectElement;
+  expect(language.value).toBe('en');
+  fireEvent.change(language, { target: { value: 'mr' } });
+  fireEvent.click(screen.getByRole('button', { name: t.posterCreate }));
+  expect(screen.getByRole('img', { name: translations.mr.posterFamilyName('Family') })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: t.posterTitle })).toBeTruthy();
+});
+
 it('keeps settings and export in the toolbar with zoom inside the preview outside the artwork', () => {
   render(<PosterModal onClose={jest.fn()} />);
   const toolbar = screen.getByRole('region', { name: t.posterToolbar });

@@ -364,6 +364,10 @@ type Translations = {
   posterZoomLevel: string;
   posterResetView: string;
   posterDone: string;
+  posterConfigure: string;
+  posterCreate: string;
+  posterLanguage: string;
+  posterLanguageNames: { en: string; mr: string };
   headerViews: string;
   headerAddMember: string;
   headerMenu: string;
@@ -790,6 +794,10 @@ export const translations: Record<'en' | 'mr', Translations> = {
     posterZoomLevel: 'Zoom level',
     posterResetView: 'Reset to 100% view',
     posterDone: 'Done',
+    posterConfigure: 'Configure poster',
+    posterCreate: 'Create Poster',
+    posterLanguage: 'Language',
+    posterLanguageNames: { en: 'English', mr: 'मराठी' },
     headerViews: 'Views',
     headerAddMember: 'Add member',
     headerMenu: 'Menu',
@@ -1215,6 +1223,10 @@ export const translations: Record<'en' | 'mr', Translations> = {
     posterZoomLevel: 'झूम पातळी',
     posterResetView: 'दृश्य १००% वर आणा',
     posterDone: 'पूर्ण',
+    posterConfigure: 'पोस्टरची मांडणी करा',
+    posterCreate: 'पोस्टर तयार करा',
+    posterLanguage: 'भाषा',
+    posterLanguageNames: { en: 'English', mr: 'मराठी' },
     headerViews: 'दृश्ये',
     headerAddMember: 'सदस्य जोडा',
     headerMenu: 'मेनू',

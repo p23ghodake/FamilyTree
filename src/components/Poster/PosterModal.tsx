@@ -14,6 +14,7 @@ import {
 import PosterThemePicker from './PosterThemePicker';
 import { getPosterCardFootprint, getPosterNameFont, getPosterTextMetrics, PosterNameFont, PosterNameStyle, PosterTextMetrics } from './posterText';
 import { RawFamilyMember } from '../../types/FamilyTypes';
+import { translations } from '../../i18n/translations';
 import greatVibesLatin from '@fontsource/great-vibes/files/great-vibes-latin-400-normal.woff2';
 import yatraOneDevanagari from '@fontsource/yatra-one/files/yatra-one-devanagari-400-normal.woff2';
 import yatraOneLatin from '@fontsource/yatra-one/files/yatra-one-latin-400-normal.woff2';
@@ -253,9 +254,9 @@ function useCompactPoster(): boolean {
   return compact;
 }
 
-interface Props { onClose: () => void; returnFocus?: () => HTMLElement | null; }
+interface Props { onClose: () => void; returnFocus?: () => HTMLElement | null; initialStep?: 'configure' | 'preview'; }
 
-const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
+const PosterModal: React.FC<Props> = ({ onClose, returnFocus, initialStep = 'preview' }) => {
   const { state, currentTree } = useFamilyTree();
   const hasTree = !!currentTree;
   const { t, lang } = useLanguage();
@@ -268,7 +269,7 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
   const compact = useCompactPoster();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => { setSettingsOpen(false); customizeRef.current?.focus(); }, []);
-  useDialog(dialogRef, () => { if (compact && settingsOpen) closeSettings(); else onClose(); }, hasTree, returnFocus);
+  useDialog(dialogRef, () => { if (!posterCreated) onClose(); else if (compact && settingsOpen) closeSettings(); else onClose(); }, hasTree, returnFocus);
   useLayoutEffect(() => {
     const settings = settingsRef.current;
     if (compact && settingsOpen) settings?.querySelector<HTMLSelectElement>('select')?.focus();
@@ -290,6 +291,9 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
   const [generations, setGenerations] = useState(4);
   const [theme, setTheme] = useState<PosterTheme>('autumn');
   const [nameStyle, setNameStyle] = useState<PosterNameStyle>('heritage');
+  const [posterLanguage, setPosterLanguage] = useState<'en' | 'mr'>(lang);
+  const [posterCreated, setPosterCreated] = useState(initialStep === 'preview');
+  useEffect(() => { setPosterLanguage(lang); }, [lang]);
   const [fit, setFit] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [fitScale, setFitScale] = useState(1);
@@ -317,8 +321,8 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
   }, [hasTree]);
 
   const nameOf = useCallback(
-    (id: string) => { const m = byId.get(id); return m ? getDisplayFirstName(m, lang) : ''; },
-    [byId, lang],
+    (id: string) => { const m = byId.get(id); return m ? getDisplayFirstName(m, posterLanguage) : ''; },
+    [byId, posterLanguage],
   );
 
   // Duplicate first names are common, so the picker adds the father's name.
@@ -331,8 +335,8 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
         const father = fatherOf.get(m.id);
         return { id: m.id, label: father ? `${nameOf(m.id)} (${nameOf(father)})` : nameOf(m.id) };
       })
-      .sort((a, b) => a.label.localeCompare(b.label, lang === 'mr' ? 'mr' : 'en'));
-  }, [members, parentChild, byId, nameOf, lang]);
+      .sort((a, b) => a.label.localeCompare(b.label, posterLanguage === 'mr' ? 'mr' : 'en'));
+  }, [members, parentChild, byId, nameOf, posterLanguage]);
   useEffect(() => {
     if (personOptions.some(person => person.id === rootId)) return;
     const selected = state.selectedMemberId;
@@ -343,11 +347,11 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
   const familyName = useMemo(() => {
     const counts = new Map<string, number>();
     members.forEach(m => {
-      const surname = (lang === 'mr' && m.lastName_mr) || m.lastName;
+      const surname = (posterLanguage === 'mr' && m.lastName_mr) || m.lastName;
       if (surname) counts.set(surname, (counts.get(surname) ?? 0) + 1);
     });
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
-  }, [members, lang]);
+  }, [members, posterLanguage]);
 
   const layout = useMemo(
     () => buildPosterLayout(rootId, generations, members, parentChild, marriages),
@@ -358,11 +362,11 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
       .flatMap(id => byId.get(id) ?? [])
       .map((p: RawFamilyMember) => ({
         id: p.id,
-        name: getDisplayFirstName(p, lang),
+        name: getDisplayFirstName(p, posterLanguage),
       })),
-    [byId, lang],
+    [byId, posterLanguage],
   );
-  const nameFont = getPosterNameFont(nameStyle, lang);
+  const nameFont = getPosterNameFont(nameStyle, posterLanguage);
   const cardLayouts = useMemo(() => new Map<string, CardLayout>(layout.nodes.filter(n => n.kind === 'person').map(n => {
     const people = peopleOf(n);
     const { rows, h } = cardRows(people, nameFont, fontRevision);
@@ -579,6 +583,49 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
   return createPortal(
     <div className="poster-backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={dialogRef} className="poster-modal" role="dialog" aria-modal="true" aria-label={t.posterTitle} onFocusCapture={event => { toolbarFocus.current = settingsRef.current?.contains(event.target) ? 'settings' : customizeRef.current?.contains(event.target) ? 'toggle' : null; }}>
+        {!posterCreated ? (
+          <>
+            <header className="poster-setup-header">
+              <div>
+                <h2>{t.posterConfigure}</h2>
+              </div>
+              <button type="button" className="poster-close" onClick={onClose} title={t.close} aria-label={t.close}><XIcon size={14} /></button>
+            </header>
+            <div className="poster-workspace poster-workspace--setup">
+              <section className="poster-setup" aria-label={t.posterConfigure}>
+                <fieldset className="poster-setup__fields">
+                  <div className="poster-field">
+                    <select aria-label={t.posterStartFrom} title={t.posterStartFrom} value={rootId} disabled={personOptions.length === 0} onChange={event => setRootId(event.target.value)}>
+                      {personOptions.map(person => <option key={person.id} value={person.id}>{person.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="poster-field">
+                    <select aria-label={t.posterGenerations} title={t.posterGenerations} value={generations} onChange={event => setGenerations(Number(event.target.value))}>
+                      {GENERATION_CHOICES.map(g => <option key={g} value={g}>{g}</option>)}
+                    </select>
+                  </div>
+                  <PosterThemePicker theme={theme} onChange={setTheme} label={t.posterStyle} names={t.posterThemeNames} />
+                  <div className="poster-field">
+                    <select aria-label={t.posterNameStyle} title={t.posterNameStyle} value={nameStyle} onChange={event => setNameStyle(event.target.value as PosterNameStyle)}>
+                      <option value="heritage">{t.posterHeritageNames}</option>
+                      <option value="readable">{t.posterReadableNames}</option>
+                    </select>
+                  </div>
+                  <div className="poster-field">
+                    <select aria-label={t.posterLanguage} title={t.posterLanguage} value={posterLanguage} onChange={event => setPosterLanguage(event.target.value as 'en' | 'mr')}>
+                      <option value="en">{t.posterLanguageNames.en}</option>
+                      <option value="mr">{t.posterLanguageNames.mr}</option>
+                    </select>
+                  </div>
+                </fieldset>
+                <button type="button" className="poster-action ui-button ui-button--primary poster-setup__create" disabled={personOptions.length === 0 || layout.nodes.length === 0} onClick={() => setPosterCreated(true)}>
+                  {t.posterCreate}
+                </button>
+              </section>
+            </div>
+          </>
+        ) : (
+        <>
         <section className="poster-toolbar" aria-label={t.posterToolbar}>
           <div className="poster-header">
             <div className="poster-header__actions">
@@ -637,6 +684,12 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
                         <option value="readable">{t.posterReadableNames}</option>
                       </select>
                     </div>
+                    <div className="poster-field">
+                      <select aria-label={t.posterLanguage} title={t.posterLanguage} value={posterLanguage} onChange={e => setPosterLanguage(e.target.value as 'en' | 'mr')}>
+                        <option value="en">{t.posterLanguageNames.en}</option>
+                        <option value="mr">{t.posterLanguageNames.mr}</option>
+                      </select>
+                    </div>
                   </div>
                 </fieldset>
               </fieldset>
@@ -661,13 +714,15 @@ const PosterModal: React.FC<Props> = ({ onClose, returnFocus }) => {
           <div ref={sheetRef} className={`poster-sheet${far ? ' poster-sheet--far' : ''}`} style={fit ? undefined : { width: Math.round(width * zoom), height: Math.round(height * zoom) }}>
             <PosterArtwork
               width={width} height={height} groundY={groundY} rootX={rootPos.x} titleSize={titleSize}
-              title={t.posterFamilyName(familyName)} lang={lang} layout={layout} art={art} theme={theme}
+              title={translations[posterLanguage].posterFamilyName(familyName)} lang={posterLanguage} layout={layout} art={art} theme={theme}
               byId={byId} posOf={posOf} cardLayouts={cardLayouts} nameFont={nameFont}
             />
           </div>
             </div>
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>,
     document.body,
