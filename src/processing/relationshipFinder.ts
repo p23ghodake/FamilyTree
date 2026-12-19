@@ -96,8 +96,8 @@ function bloodPath(
   const key = (id: string, phase: number) => `${id}|${phase}`;
   const prev = new Map<string, string | null>([[key(sourceId, 0), null]]);
   const queue: Array<[string, number]> = [[sourceId, 0]];
-  while (queue.length > 0) {
-    const [id, phase] = queue.shift()!;
+  for (let head = 0; head < queue.length; head++) {
+    const [id, phase] = queue[head];
     const next: Array<[string, number]> = [];
     if (phase === 0) Array.from(parentsOf.get(id) ?? []).forEach(p => next.push([p, 0]));
     Array.from(childrenOf.get(id) ?? []).forEach(c => next.push([c, 1]));
@@ -129,8 +129,8 @@ function bfsPath(
   const parent = new Map<string, string | null>([[sourceId, null]]);
   const queue: string[] = [sourceId];
 
-  while (queue.length > 0) {
-    const current = queue.shift()!;
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head];
     for (const neighbor of Array.from(adj.get(current) ?? [])) {
       if (parent.has(neighbor)) continue;
       parent.set(neighbor, current);

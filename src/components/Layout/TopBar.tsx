@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useFamilyTree } from '../../context/FamilyTreeContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -8,13 +8,14 @@ import LoginModal from './LoginModal';
 import HeaderMenu from './HeaderMenu';
 import StatsPanel from '../SearchBar/StatsPanel';
 import TimelineModal from '../Timeline/TimelineModal';
-import PosterModal from '../Poster/PosterModal';
 import { useDialog } from '../useDialog';
 import {
   BarChart2Icon, GitBranchIcon, HelpCircleIcon, ImageIcon, MenuIcon, PlusIcon, Redo2Icon, SettingsIcon,
   TimelineIcon, TreeIcon, Undo2Icon, UserPlusIcon,
 } from '../Icons';
 import './TopBar.css';
+
+const PosterModal = lazy(() => import('../Poster/PosterModal'));
 
 function isVisible(el: HTMLElement | null): el is HTMLElement {
   return !!el && el.getClientRects().length > 0;
@@ -355,7 +356,11 @@ const TopBar: React.FC<{ onStartTour?: () => void }> = ({ onStartTour }) => {
       )}
       {showLogin && !session && <LoginModal onClose={() => setShowLogin(false)} />}
       {showTimeline && <TimelineModal onClose={() => setShowTimeline(false)} returnFocus={focusMenuTrigger} />}
-      {showPoster && isAdmin && <PosterModal onClose={() => setShowPoster(false)} returnFocus={focusMenuTrigger} />}
+      {showPoster && isAdmin && (
+        <Suspense fallback={null}>
+          <PosterModal onClose={() => setShowPoster(false)} returnFocus={focusMenuTrigger} />
+        </Suspense>
+      )}
     </header>
   );
 };

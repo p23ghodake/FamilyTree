@@ -12,6 +12,7 @@ import FilterPanel from './FilterPanel';
 import './FloatingSearch.css';
 
 const FILTER_POPOVER_HEIGHT = 150;
+const SEARCH_RESULT_LIMIT = 100;
 
 function isTypingTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
@@ -48,13 +49,13 @@ const FloatingSearch: React.FC = () => {
   const isDragging = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });
 
-  const listItems: StyledFamilyMember[] = isSearching && filtersActive
+  const listItems: StyledFamilyMember[] = (isSearching && filtersActive
     ? filteredMembers.filter(m => advancedMatchedIds.has(m.id))
     : isSearching
       ? filteredMembers
       : filtersActive
         ? (currentTree?.members ?? []).filter(m => advancedMatchedIds.has(m.id))
-        : (currentTree?.members ?? []);
+        : (currentTree?.members ?? [])).slice(0, SEARCH_RESULT_LIMIT);
 
   useLayoutEffect(() => {
     setPos({ x: 16, y: 16 });

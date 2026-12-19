@@ -133,6 +133,29 @@ async function readFamilyFile(githubToken: string): Promise<FamilyFile> {
   return { content: decodeBase64(file.content), sha: file.sha };
 }
 
+const FAMILY_FILE_CACHE_TTL_MS = 30_000;
+let familyFileCache: { value: FamilyFile; expiresAt: number } | null = null;
+let familyFileReadInFlight: Promise<FamilyFile> | null = null;
+
+async function readFamilyFileCached(githubToken: string): Promise<FamilyFile> {
+  if (familyFileCache && familyFileCache.expiresAt > Date.now()) return familyFileCache.value;
+  if (!familyFileReadInFlight) {
+    familyFileReadInFlight = readFamilyFile(githubToken).then(file => {
+      if (!('error' in file)) {
+        familyFileCache = { value: file, expiresAt: Date.now() + FAMILY_FILE_CACHE_TTL_MS };
+      }
+      return file;
+    }).finally(() => {
+      familyFileReadInFlight = null;
+    });
+  }
+  return familyFileReadInFlight;
+}
+
+function invalidateFamilyFileCache() {
+  familyFileCache = null;
+}
+
 function memberIds(data: unknown): Set<string> {
   const ids = new Set<string>();
   const trees = (data as { familyTrees?: unknown } | null)?.familyTrees;
@@ -188,13 +211,18 @@ Deno.serve(async request => {
     isAdmin = false,
     canDelete = false,
   ): Promise<Response> => {
-    const file = await readFamilyFile(githubToken);
+    const file = await readFamilyFileCached(githubToken);
     if ('error' in file) return file.error;
     try {
       const data = JSON.parse(file.content);
-      return limited
+      const response = limited
         ? jsonResponse({ data: limitedView(data), sha: '', canEdit: false, isAdmin: false, canDelete: false, limited: true })
         : jsonResponse({ data, sha: file.sha, canEdit, isAdmin, canDelete, limited: false });
+      response.headers.set(
+        'Cache-Control',
+        limited ? 'public, max-age=30, s-maxage=30' : 'private, max-age=15, must-revalidate',
+      );
+      return response;
     } catch (error) {
       console.error('The family data file is not valid UTF-8 JSON:', error);
       return jsonResponse({ error: 'The family data file is not valid JSON.' }, 500);
@@ -339,6 +367,7 @@ Deno.serve(async request => {
     }, status);
   }
 
+  invalidateFamilyFileCache();
   const result = await githubResponse.json();
   if (typeof result.content?.sha !== 'string') {
     console.error('GitHub returned an unexpected update response.');
